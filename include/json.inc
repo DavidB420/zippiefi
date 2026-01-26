@@ -1,6 +1,6 @@
 ;ZippiEFI
 ;JSON include
-;Copyright (C) 2024 David Badiei
+;Copyright (C) 2026 David Badiei
 
 errorParsingStr du 0x0d, 0x0a, 'Error parsing CONFIG.JSON!', 0xd, 0xa, 0
 countdownJSON db 'countdown',0

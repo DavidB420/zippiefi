@@ -1,6 +1,6 @@
 ;ZippiEFI
 ;Main
-;Copyright (C) 2024 David Badiei
+;Copyright (C) 2026 David Badiei
 
 format pe64 efi
 entry main
