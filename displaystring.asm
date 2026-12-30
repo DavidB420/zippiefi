@@ -1,6 +1,6 @@
 ;ZippiEFI
 ;Display and string
-;Copyright (C) 2026 David Badiei
+;Copyright (C) 2027 David Badiei
 
 ;atoi
 ;IN: RSI = String (ASCII)

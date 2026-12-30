@@ -1,6 +1,6 @@
 ;ZippiEFI
 ;Display and string include
-;Copyright (C) 2026 David Badiei
+;Copyright (C) 2027 David Badiei
 
 textRows dq 0
 textColumns dq 0

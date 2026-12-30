@@ -1,6 +1,6 @@
 ;ZippiEFI
 ;JSON stuff
-;Copyright (C) 2026 David Badiei
+;Copyright (C) 2027 David Badiei
 
 ;loadEfiOptions
 loadEfiOptions:
