@@ -17,6 +17,18 @@ mov qword [efiSystemTable],rdx
 mov qword [efiImageHandle],rcx
 ;Query text mode
 call getTextMode
+;Disable cursor
+mov rcx,[efiSystemTable]
+mov rcx,[rcx+EFI_SYSTEM_TABLE.ConOut]
+mov rdx,0
+push rbp
+mov rbp,rsp
+and rsp,-16
+sub rsp,48
+mov qword [rsp+32],0
+call qword [rcx+SIMPLE_TEXT_OUTPUT_INTERFACE.EnableCursor]
+mov rsp,rbp
+pop rbp
 ;Load config file
 call initEfiFileSystem
 mov r8,configFN
