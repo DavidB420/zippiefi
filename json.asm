@@ -74,8 +74,6 @@ doneInterpretJson:
 dec rbx
 mov byte [numOfItems],bl
 ret
-val db 0
-highlightedRow dq 0
 
 ;copyToJSONBuffer
 ;IN: RSI = starting position to read

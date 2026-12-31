@@ -117,9 +117,14 @@ mov rax,[rcx+SIMPLE_TEXT_OUTPUT_INTERFACE.QueryMode]
 pop rdx
 lea r8,[textColumns]
 lea r9,[textRows]
-sub rsp,32
+push rbp
+mov rbp,rsp
+and rsp,-16
+sub rsp,48
+mov qword [rsp+32],0
 call rax
-add rsp,32
+mov rsp,rbp
+pop rbp
 ret
 
 ;setCursorPos
@@ -139,9 +144,14 @@ mov rax,[rcx+SIMPLE_TEXT_OUTPUT_INTERFACE.SetCursorPosition]
 pop rdx
 pop r8
 ;Setup shadow space for GPRs
-sub rsp,32
+push rbp
+mov rbp,rsp
+and rsp,-16
+sub rsp,48
+mov qword [rsp+32],0
 call rax
-add rsp,32
+mov rsp,rbp
+pop rbp
 pop r8
 pop rdx
 pop rcx
@@ -219,16 +229,19 @@ skipsethighlight:
 mov rcx,[efiSystemTable]
 mov rcx,[rcx+EFI_SYSTEM_TABLE.ConOut]
 xchg rdx,rsi
-sub rsp,32
+push rbp
+mov rbp,rsp
+and rsp,-16
+sub rsp,48
+mov qword [rsp+32],0
 call qword [rcx+SIMPLE_TEXT_OUTPUT_INTERFACE.OutputString]
-add rsp,32
+mov rsp,rbp
+pop rbp
 pop rdx
 cmp dl,1
 jne skipremovehighlight
 mov rdx,7
-sub rsp,32
 call setConsoleHighlight
-add rsp,32
 skipremovehighlight:
 pop rsi
 pop rax
@@ -236,31 +249,37 @@ pop rcx
 pop rdx
 ret
 
-var_8 dq 0
-arg_0 db 0
 ;setConsoleHighlight
 ;IN: RDX = Color code
 setConsoleHighlight:
-push    rbp
-mov     rbp, rsp
-sub     rsp, 30h
-mov     eax, edx
-mov     byte [arg_0], al
-mov     rax, efiSystemTable
-mov     rax, [rax]
-mov     qword [var_8], rax
-mov     rax, qword [var_8]
-mov     rax, [rax+40h]
-mov     r8, [rax+28h]
-movzx   edx, byte [arg_0]
-mov     rax, qword [var_8]
-mov     rax, [rax+40h]
-mov     rcx, rax
-call    r8
-nop
-add     rsp, 30h
-pop     rbp
-retn
+push rbp
+mov rbp, rsp
+sub rsp, 30h
+;Save the color code on the stack (local variable)
+mov [rbp-8], rdx
+;Get system table
+mov rax,[efiSystemTable]
+;Get ConOut
+mov rax,[rax+EFI_SYSTEM_TABLE.ConOut]
+;Get SetAttribute function pointer
+mov r8,[rax+SIMPLE_TEXT_OUTPUT_INTERFACE.SetAttribute]
+;Get color code from stack
+mov rdx,[rbp-8]
+;ConOut is first parameter
+mov rcx,[efiSystemTable]
+mov rcx,[rcx+EFI_SYSTEM_TABLE.ConOut]
+;Call SetAttribute
+push rbp
+mov rbp,rsp
+and rsp,-16
+sub rsp,48
+mov qword [rsp+32],0
+call r8
+mov rsp,rbp
+pop rbp
+add rsp, 30h
+pop rbp
+ret                     ;Use 'ret' not 'retn'
 
 ;numToString (UTF-16)
 ;IN: r8 = number

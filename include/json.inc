@@ -9,3 +9,4 @@ fnJSON db 'fn',0
 typeJSON db 'type',0
 jsonBuffer: times 21 db 0
 jsonTagBuffer: times 256 db 0
+highlightedRow dq 0

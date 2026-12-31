@@ -5,7 +5,7 @@
 format pe64 efi
 entry main
 
-section '.text' executable readable
+section '.text' code executable readable
 
 include 'uefi.inc'
 include 'displaystring.asm'
@@ -66,9 +66,14 @@ mov rdx,EFI_LOADED_IMAGE_PROTOCOL_GUID
 lea r8,[efiLoadedImage]
 mov r9,qword [efiSystemTable]
 mov r9,[r9+EFI_SYSTEM_TABLE.BootServices]
-sub rsp,32
+push rbp
+mov rbp,rsp
+and rsp,-16
+sub rsp,48
+mov qword [rsp+32],0
 call qword [r9+EFI_BOOT_SERVICES_TABLE.HandleProtocol]
-add rsp,32
+mov rsp,rbp
+pop rbp
 ;Get volume handle
 mov rcx,[efiLoadedImage]
 mov rcx,[rcx+EFI_LOADED_IMAGE_PROTOCOL.DeviceHandle]
@@ -76,15 +81,25 @@ mov rdx,EFI_SIMPLE_FILE_SYSTEM_PROTOCOL_GUID
 lea r8,[efiVolumeHandle]
 mov r9,qword [efiSystemTable]
 mov r9,[r9+EFI_SYSTEM_TABLE.BootServices]
-sub rsp,32
+push rbp
+mov rbp,rsp
+and rsp,-16
+sub rsp,48
+mov qword [rsp+32],0
 call qword [r9+EFI_BOOT_SERVICES_TABLE.HandleProtocol]
-add rsp,32
+mov rsp,rbp
+pop rbp
 ;Open Volume
 mov rcx,[efiVolumeHandle]
 lea rdx,[efiRootFSHandle]
-sub rsp,32
+push rbp
+mov rbp,rsp
+and rsp,-16
+sub rsp,48
+mov qword [rsp+32],0
 call qword [rcx+EFI_SIMPLE_FILE_SYSTEM_PROTOCOL.OpenVolume]
-add rsp,32
+mov rsp,rbp
+pop rbp
 ret
 
 ;openFile
@@ -93,9 +108,14 @@ openFile:
 mov rcx,[efiRootFSHandle]
 lea rdx,[efiFileHandle]
 mov r9,EFI_FILE_MODE_READ
-sub rsp,32
+push rbp
+mov rbp,rsp
+and rsp,-16
+sub rsp,48
+mov qword [rsp+32],0
 call qword [rcx+EFI_FILE_PROTOCOL.Open]
-add rsp,32
+mov rsp,rbp
+pop rbp 
 cmp rax,0
 je skiperrorloadingfile
 sub rsp,8
@@ -112,49 +132,75 @@ mov rcx,[efiFileHandle]
 mov rdx,EFI_FILE_INFO_ID_GUID
 lea r8,[efiFileInfoBufferSize]
 mov r9,efiFileInfoBuffer
-sub rsp,40
+push rbp
+mov rbp,rsp
+and rsp,-16
+sub rsp,48
+mov qword [rsp+32],0
 call qword [rcx+EFI_FILE_PROTOCOL.GetInfo]
-add rsp,40
+mov rsp,rbp
+pop rbp 
 mov r9,[efiFileInfoBuffer+8]
 mov qword [efiReadSize],r9
 ;Allocate memory pool
 mov rcx,2
 mov rdx,qword [efiReadSize]
+inc rdx ;Leave room for a null terminator
 lea r8,[efiFileBufferHandle]
 mov r9,qword [efiSystemTable]
 mov r9,[r9+EFI_SYSTEM_TABLE.BootServices]
-sub rsp,32
+push rbp
+mov rbp,rsp
+and rsp,-16
+sub rsp,48
+mov qword [rsp+32],0
 call qword [r9+EFI_BOOT_SERVICES_TABLE.AllocatePool]
-add rsp,32
+mov rsp,rbp
+pop rbp  
 ;Read file
 mov rcx,[efiFileHandle]
 lea rdx,[efiReadSize]
 mov r8,[efiFileBufferHandle]
-sub rsp,32
+push rbp
+mov rbp,rsp
+and rsp,-16
+sub rsp,48
+mov qword [rsp+32],0
 call qword [rcx+EFI_FILE_PROTOCOL.Read]
-add rsp,32
+mov rsp,rbp
+pop rbp 
+;Trim trailing whitespace and null terminate, pool memory is not zeroed by the firmware
+;and the parser only stops at a closing bracket followed by a null
+mov rdi,[efiFileBufferHandle]
+mov rcx,[efiReadSize]
+loopTrimFile:
+test rcx,rcx
+jz doneTrimFile
+cmp byte [rdi+rcx-1],' '
+ja doneTrimFile
+dec rcx
+jmp loopTrimFile
+doneTrimFile:
+mov byte [rdi+rcx],0
 ret
 
 ;waitForAnyKey
 waitForAnyKey:
-;Reset keyboard hardware
-mov rdx,1
-mov rcx,[efiSystemTable]
-mov rcx,[rcx+EFI_SYSTEM_TABLE.ConIn]
-sub rsp,32
-call qword [rcx+EFI_SIMPLE_TEXT_INPUT_PROTOCOL.Reset]
-add rsp,32
 ;Poll until the key is read
 loopwaitforkeypress:
 lea rdx,[efiKeyData]
 mov rcx,[efiSystemTable]
 mov rcx,[rcx+EFI_SYSTEM_TABLE.ConIn]
-sub rsp,32
+push rbp
+mov rbp,rsp
+and rsp,-16
+sub rsp,48
+mov qword [rsp+32],0
 call qword [rcx+EFI_SIMPLE_TEXT_INPUT_PROTOCOL.ReadKeyStroke]
-add rsp,32
-and rax,0xff
-cmp rax,6 ;Check if its not ready
-je loopwaitforkeypress
+mov rsp,rbp
+pop rbp  
+test rax,rax ;Keep polling until EFI_SUCCESS
+jnz loopwaitforkeypress
 ret
 
 ;resetPC
@@ -170,10 +216,17 @@ mov r9d,0
 mov r8d,0
 mov edx,0
 mov ecx,0
+push rbp
+mov rbp,rsp
+and rsp,-16
+sub rsp,48
+mov qword [rsp+32],0
 call rax
+mov rsp,rbp
+pop rbp 
 ret
 
-section '.data' readable writable
+section '.data' data readable writeable
 
 welcomeStr du 'ZippiEFI', 0, 0xFF, 'Copyright (C) 2027 David Badiei', 0, 0xFF, 'Please select an option from below', 0
 errorLoadingStr du 'Error loading CONFIG.JSON!', 0xd, 0xa, 0
@@ -208,3 +261,6 @@ blockiouuid db EFI_BLOCK_IO_PROTOCOL_UUID
 EFI_FILE_MODE_READ = 0x0000000000000001
 include 'include/json.inc'
 include 'include/displaystring.inc'
+
+;Lets the firmware load us at any address
+section '.reloc' fixups data readable discardable
