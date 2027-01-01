@@ -10,6 +10,7 @@ section '.text' code executable readable
 include 'uefi.inc'
 include 'displaystring.asm'
 include 'json.asm'
+include 'diskhandling.asm'
 
 main:
 ;Save EFI system table that is loaded into rdx
@@ -273,6 +274,7 @@ blockiouuid db EFI_BLOCK_IO_PROTOCOL_UUID
 EFI_FILE_MODE_READ = 0x0000000000000001
 include 'include/json.inc'
 include 'include/displaystring.inc'
+include 'include/diskhandling.inc'
 
 ;Lets the firmware load us at any address
 section '.reloc' fixups data readable discardable
