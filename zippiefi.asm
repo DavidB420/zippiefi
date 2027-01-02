@@ -41,7 +41,6 @@ call centeredPrintString
 ;load efi options and highlight first item
 mov rax,4
 call loadEfiOptions
-add byte [numOfItems],3
 ;Wait for user input
 mov rax,4
 loopUserInput:
@@ -56,12 +55,24 @@ dec rax
 jmp updateListHighlight
 skipgoup:
 cmp qword [efiKeyData],2
-jne loopUserInput
+jne skipgodown
 mov bl,byte [numOfItems]
 and rbx,0xff
 cmp rax,rbx
 jge loopUserInput
 inc rax
+skipgodown:
+cmp word [efiKeyData+2],0x000D
+jne updateListHighlight
+push rax
+mov rsi,qword [efiFilePathPtr]
+sub rax,4
+imul rax,512
+add rsi,rax
+mov rax,[selectedDriveNum]
+call enumerateDrives
+call loadRunImage
+pop rax
 updateListHighlight:
 push rax
 call loadEfiOptions
@@ -250,7 +261,7 @@ bootmgrStr du 'Windows NT (BOOTMGR)',0
 undefinedStr du 'Undefined',0
 onDriveStr du ' on drive ',0
 currentDriveNum dq 0
-currentEFIFileName: times 256 db 0
+currentEFIFileName: times 512 db 0
 currentType db 0
 countdownNum dq 0
 efiSystemTable dq 0

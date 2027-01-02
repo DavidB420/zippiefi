@@ -59,8 +59,14 @@ mov rdx,0
 cmp rbx,qword [highlightedRow]
 jne skiphighlight
 inc rdx
+mov rax,[currentDriveNum]
+mov [selectedDriveNum],rax
 skiphighlight:
 call displayBootOption
+add rsp,8
+pop rdi
+inc rbx
+jmp loopReadJson
 skipInitBootOption:
 pop rsi
 inc rsi
@@ -138,6 +144,55 @@ mov rcx,256
 mov rsi,jsonTagBuffer
 mov rdi,currentEFIFileName
 repe movsb
+;Update efi file path buffer
+mov rcx,2
+mov rdx,qword [efiFilePathSize]
+inc rdx
+imul rdx,512
+lea r8,qword [efiFilePathPtr]
+mov r9,qword [efiSystemTable]
+mov r9,[r9+EFI_SYSTEM_TABLE.BootServices]
+push rbp
+mov rbp,rsp
+and rsp,-16
+sub rsp,48
+mov qword [rsp+32],0
+call qword [r9+EFI_BOOT_SERVICES_TABLE.AllocatePool]
+mov rsp,rbp
+pop rbp
+cmp qword [efiFilePathSize],0
+jle skipcopyoldfilepathdata
+mov rcx,qword [efiFilePathSize]
+imul rcx,512
+mov rsi,qword [efiFilePathOldPtr]
+mov rdi,qword [efiFilePathPtr]
+repe movsb
+mov rcx,qword [efiFilePathOldPtr]
+mov r9,qword [efiSystemTable]
+mov r9,[r9+EFI_SYSTEM_TABLE.BootServices]
+push rbp
+mov rbp,rsp
+and rsp,-16
+sub rsp,48
+mov qword [rsp+32],0
+call qword [r9+EFI_BOOT_SERVICES_TABLE.FreePool]
+mov rsp,rbp
+pop rbp
+skipcopyoldfilepathdata:
+mov rax,qword [efiFilePathSize]
+imul rax,512
+mov rsi,currentEFIFileName
+mov rdi,qword [efiFilePathPtr]
+add rdi,rax
+mov rcx,256
+mov rax,0
+loopCopyPathUTF16:
+lodsb
+stosw
+loop loopCopyPathUTF16
+inc qword [efiFilePathSize]
+mov rax,qword [efiFilePathPtr]
+mov qword [efiFilePathOldPtr],rax
 skipfnconfig:
 mov rsi,jsonBuffer
 mov rdi,typeJSON

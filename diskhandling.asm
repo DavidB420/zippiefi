@@ -4,10 +4,10 @@
 
 ;enumerateDrives (Enumerate and find specific drive for efi app)
 ;IN: RAX = drive enum number
+;OUT: RCX = drive handle, -1 default value
 enumerateDrives:
 push rax
 push rbx
-push rcx
 push rdx
 push r8
 mov qword [enum],rax
@@ -22,7 +22,8 @@ push rbp
 mov rbp,rsp
 and rsp,-16
 sub rsp,48
-mov qword [rsp+32],handlePtr
+lea r10,[handlePtr]
+mov qword [rsp+32],r10
 call qword [rax+EFI_BOOT_SERVICES_TABLE.LocateHandleBuffer]
 mov rsp,rbp
 pop rbp
@@ -66,10 +67,13 @@ add rcx,8
 inc rax
 cmp rax, qword [handleCount]
 jnz loopFindHandles
+mov rcx,-1
+jmp exitEnumerateDrives
 doneEnumerateDrives:
+mov rcx,[rcx]
+exitEnumerateDrives:
 pop r8
 pop rdx
-pop rcx
 pop rbx
 pop rax
 ret
@@ -123,7 +127,7 @@ mov rdx,[efiDrivePathSize]
 add rdx,rbx
 add rdx,4
 mov rcx,4
-lea r8,[efiFileBufferHandle]
+lea r8,[efiImgFileBufferHandle]
 mov r9,qword [efiSystemTable]
 mov r9,[r9+EFI_SYSTEM_TABLE.BootServices]
 push rbp
@@ -136,7 +140,7 @@ mov rsp,rbp
 pop rbp
 ;Copy drive path to new path
 mov rsi,[efiDevicePathHandle]
-mov rdi,[efiFileBufferHandle]
+mov rdi,[efiImgFileBufferHandle]
 mov rcx,[efiDrivePathSize]
 cld
 rep movsb
@@ -145,7 +149,7 @@ mov byte [rdi],0x04
 mov byte [rdi+1],0x04
 mov word [rdi+2],bx
 add rdi,4
-pop rsi
+mov rsi,[rsp+8]
 loopCopyFilePathNode:
 lodsw
 stosw
@@ -156,15 +160,18 @@ mov byte [rdi],0x7F
 mov byte [rdi+1],0xFF
 mov word [rdi+2],4
 pop r8
+pop rsi
 pop rdx
 pop rcx
 pop rbx
-mov rax,qword [efiFileBufferHandle]
+mov rax,qword [efiImgFileBufferHandle]
 ret
 
 ;fileDevicePath
-;IN: RSI = file path
+;IN: RSI = file path, RCX = drive handle
 loadRunImage:
+cmp rcx,-1
+je skipLoadImage
 push rax
 push rbx
 push rcx
@@ -175,7 +182,7 @@ call fileDevicePath
 ;Load new efi image
 mov rcx,0
 mov rdx,qword [efiImageHandle]
-mov r8,qword [efiFileBufferHandle]
+mov r8,qword [efiImgFileBufferHandle]
 mov r9,0
 mov r10,qword [efiSystemTable]
 mov r10,[r10+EFI_SYSTEM_TABLE.BootServices]
@@ -208,4 +215,5 @@ pop rdx
 pop rcx
 pop rbx
 pop rax
+skipLoadImage:
 ret
